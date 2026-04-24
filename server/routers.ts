@@ -3,7 +3,7 @@ import { COOKIE_NAME } from "../shared/const.js";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
-import { invokeLLM, type Message } from "./_core/llm";
+import { invokeOpenAI } from "./_core/openai";
 import { storagePut } from "./storage";
 import * as fs from "fs";
 import * as path from "path";
@@ -40,28 +40,25 @@ const aiRouter = router({
                Analyze the image and list all visible pantry items including spices, oils, condiments, dry goods, canned goods, etc.
                Return JSON with an "ingredients" array of strings (ingredient names only, lowercase).
                Be specific but concise. Return 5-20 items.`
-            : `You are a kitchen assistant that identifies food ingredients from fridge photos.
-               Analyze the image and list all visible food items in the fridge.
-               Return JSON with an "ingredients" array of strings (ingredient names only, lowercase).
-               Include all visible items: vegetables, fruits, meats, dairy, condiments, leftovers, etc.
-               Be specific but concise. Return 5-20 items.`;
+            : `You are a kitchen assistant analyzing fridge photos.
+               Return JSON with an "ingredients" array of strings (comma separated list of ingredients, nothing else, lowercase).`;
 
-        const response = await invokeLLM({
+        const response = await invokeOpenAI({
+          model: "gpt-4o",
           messages: [
             { role: "system", content: systemPrompt },
             {
-              role: "user" as const,
+              role: "user",
               content: [
-                { type: "text" as const, text: `Identify all ${input.mode === "pantry" ? "pantry items" : "fridge ingredients"} visible in this image.` },
-                { type: "image_url" as const, image_url: { url: imageUrl, detail: "high" as const } },
+                { type: "text", text: input.mode === "pantry" ? "Identify all pantry items visible in this image." : "Look at this fridge photo carefully. List every single food item, ingredient, condiment, drink, and produce you can see. Be specific and thorough. Return only a comma separated list of ingredients, nothing else." },
+                { type: "image_url", image_url: { url: imageUrl, detail: "high" } },
               ],
-            } as Message,
+            },
           ],
           response_format: { type: "json_object" },
         });
 
-        const rawContent = response.choices[0]?.message?.content ?? "{}";
-        const content = typeof rawContent === "string" ? rawContent : JSON.stringify(rawContent);
+        const content = response.choices[0]?.message?.content ?? "{}";
         const parsed = JSON.parse(content);
         return { ingredients: parsed.ingredients ?? [] };
       } catch (err) {
@@ -91,15 +88,9 @@ const aiRouter = router({
 
         const pantrySet = new Set((input.pantryIngredients ?? []).map((i) => i.toLowerCase()));
 
-        const systemPrompt = `You are a creative home cook assistant. Given a list of available ingredients, suggest 5 real, recognizable recipes that people actually cook.
+        const systemPrompt = `You are a creative home cook. Given these ingredients, suggest 5 real recognizable recipes people actually cook. Never suggest generic bowls or random combinations. Think guacamole, fried rice, omelettes, quesadillas, stir fry, pasta. Sort by fastest to slowest cook time.
 
-RULES:
-- Suggest real recipes with proper names (e.g., "Chicken Fried Rice", "Classic Omelette", "Guacamole")
-- Never suggest generic bowls or random mashups
-- Think like a real home cook: if there are avocados → guacamole, chicken + rice → fried rice, eggs + cheese → omelette
-- Sort recipes from fastest to longest cook time
-- Each recipe must have realistic cook time, difficulty (Easy/Medium/Hard), and full instructions
-- Use the provided ingredients creatively but realistically
+For each recipe return: name, cook time in minutes, difficulty (Easy/Medium/Hard), match percentage based on available ingredients, full ingredient list with quantities, numbered step by step instructions.
 
 Return JSON with a "recipes" array. Each recipe object must have:
 {
@@ -110,38 +101,49 @@ Return JSON with a "recipes" array. Each recipe object must have:
   "servings": 4,
   "imageQuery": "recipe name for photo search",
   "ingredients": [{"name": "ingredient", "quantity": "2 cups", "fromPantry": false}],
-  "instructions": ["Step 1...", "Step 2..."],
+  "instructions": ["1. Step one...", "2. Step two..."],
   "matchPercent": 85
 }`;
 
-        const response = await invokeLLM({
+        const response = await invokeOpenAI({
+          model: "gpt-4o",
           messages: [
             { role: "system", content: systemPrompt },
             {
               role: "user",
-              content: `Available fridge ingredients: ${input.fridgeIngredients.join(", ")}\nPantry staples: ${(input.pantryIngredients ?? []).join(", ") || "none"}\n\nSuggest 5 recipes I can make.`,
+              content: `You are a creative home cook. Given these ingredients: ${input.fridgeIngredients.join(", ")} plus these pantry staples: ${(input.pantryIngredients ?? []).join(", ") || "none"}, suggest 5 real recognizable recipes people actually cook. Never suggest generic bowls or random combinations. Think guacamole, fried rice, omelettes, quesadillas, stir fry, pasta. Sort by fastest to slowest cook time. For each recipe return: name, cook time in minutes, difficulty (Easy/Medium/Hard), match percentage based on available ingredients, full ingredient list with quantities, numbered step by step instructions.`
             },
           ],
           response_format: { type: "json_object" },
         });
 
-        const rawContent2 = response.choices[0]?.message?.content ?? "{}";
-        const content = typeof rawContent2 === "string" ? rawContent2 : JSON.stringify(rawContent2);
+        const content = response.choices[0]?.message?.content ?? "{}";
         const parsed = JSON.parse(content);
-        const recipes = (parsed.recipes ?? []).map((r: any) => ({
-          ...r,
-          ingredients: (r.ingredients ?? []).map((ing: any) => ({
-            ...ing,
-            fromPantry: pantrySet.has((ing.name ?? "").toLowerCase()),
-          })),
-        }));
+        const recipes = (parsed.recipes ?? []).map((r: any) => {
+          // Ensure imageQuery exists for photo lookup
+          const imageQuery = r.imageQuery || r.name || "food";
+          return {
+            ...r,
+            imageQuery,
+            ingredients: (r.ingredients ?? []).map((ing: any) => ({
+              ...ing,
+              fromPantry: pantrySet.has((ing.name ?? "").toLowerCase()),
+            })),
+          };
+        });
 
-        // Sort by cook time
+        // Sort by cook time (ascending)
         recipes.sort((a: any, b: any) => (a.cookTime ?? 0) - (b.cookTime ?? 0));
 
-        return { recipes };
+        // Ensure each recipe has a unique ID
+        recipes.forEach((r: any, idx: number) => {
+          if (!r.id) r.id = `recipe-${Date.now()}-${idx}`;
+        });
+
+        return { recipes: recipes.slice(0, 5) };
       } catch (err) {
         console.error("generateRecipes error:", err);
+        console.error("Ingredients provided:", input.fridgeIngredients, input.pantryIngredients);
         // Return fallback recipes
         return {
           recipes: [
