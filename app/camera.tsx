@@ -12,7 +12,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useApp } from "@/lib/app-context";
-import { saveCameraImage } from "@/lib/save-camera-image";
+import { imageToBase64 } from "@/lib/image-to-base64";
 
 const GREEN = "#639922";
 
@@ -46,18 +46,18 @@ export default function CameraScreen() {
       });
 
       if (!photo?.uri) throw new Error("No photo captured");
-      console.log("[Camera] Photo captured, temp URI:", photo.uri);
+      console.log("[Camera] Photo captured, URI:", photo.uri);
 
-      // Copy image to permanent storage to prevent ENOENT errors
-      console.log("[Camera] Saving image to permanent storage...");
-      const permanentUri = await saveCameraImage(photo.uri);
-      console.log("[Camera] Image saved, permanent URI:", permanentUri);
+      // Convert image to base64 on client to avoid ENOENT errors
+      console.log("[Camera] Converting image to base64...");
+      const base64Image = await imageToBase64(photo.uri);
+      console.log("[Camera] ✓ Base64 conversion successful");
 
-      // Navigate to analyzing screen, passing the permanent photo URI and mode
+      // Navigate to analyzing screen, passing the base64 image
       router.replace({
         pathname: "/analyzing" as any,
         params: {
-          photoUri: permanentUri,
+          photoUri: base64Image,
           mode: isPantryMode ? "pantry" : "fridge",
         },
       });

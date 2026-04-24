@@ -18,11 +18,17 @@ export const aiRouter = router({
         console.log("[analyzeImage] photoUri:", input.photoUri);
         console.log("[analyzeImage] mode:", input.mode);
 
-        // Convert image to base64 so OpenAI can access it directly
+        // Handle base64 images from client or file paths
         console.log("[analyzeImage] Processing image...");
         let base64Image: string | null = null;
 
-        if (input.photoUri.startsWith("file://") || input.photoUri.startsWith("/")) {
+        if (input.photoUri.startsWith("data:image")) {
+          // Client sent base64 image directly
+          console.log("[analyzeImage] ✓ Base64 image received from client");
+          base64Image = input.photoUri;
+          console.log("[analyzeImage] Base64 length:", base64Image.length);
+        } else if (input.photoUri.startsWith("file://") || input.photoUri.startsWith("/")) {
+          // Fallback: handle file paths (legacy support)
           console.log("[analyzeImage] Local file detected, converting to base64...");
           const filePath = input.photoUri.replace("file://", "");
           console.log("[analyzeImage] File path:", filePath);
