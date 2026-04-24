@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useApp } from "@/lib/app-context";
+import { normalizeIngredients } from "@/lib/normalize-ingredients";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -126,7 +127,7 @@ export default function RecipeDetailScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Ingredients</Text>
             <View style={styles.ingredientsList}>
-              {recipe.ingredients.map((ing, idx) => (
+              {(Array.isArray(recipe.ingredients) ? recipe.ingredients : []).map((ing, idx) => (
                 <View key={idx} style={styles.ingredientRow}>
                   <View style={styles.ingredientDot} />
                   <Text style={styles.ingredientText}>

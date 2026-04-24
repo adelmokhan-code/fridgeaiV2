@@ -84,3 +84,9 @@
   - Handles JSON arrays, comma-separated strings, and invalid data
   - Added console.log for debugging data types
   - Created 10 comprehensive tests covering all edge cases
+- [x] Create reusable normalizeIngredients helper function
+  - Centralized logic for converting ingredients to arrays
+  - Applied to IngredientReviewScreen and RecipeDetailScreen
+  - Handles all edge cases: arrays, JSON strings, comma-separated strings, null/undefined
+  - Created 12 comprehensive unit tests covering all scenarios
+  - 45 total tests passing
