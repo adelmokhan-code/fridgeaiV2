@@ -67,7 +67,7 @@ export default function IngredientReviewScreen() {
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
-  const generateMutation = trpc.ai.generateRecipes.useMutation();
+  const generateMutation = trpc.generateRecipes.useMutation();
 
   const removeIngredient = (item: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -98,8 +98,8 @@ export default function IngredientReviewScreen() {
 
     try {
       const result = await generateMutation.mutateAsync({
-        fridgeIngredients: ingredients,
-        pantryIngredients: state.pantryItems,
+        ingredients,
+        pantryItems: state.pantryItems,
       });
 
       const recipes: Recipe[] = (result.recipes ?? []).map((r: any) => ({

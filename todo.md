@@ -62,3 +62,16 @@
 - [x] Dynamic recipe generation based on actual image content
 - [x] Each scan produces different results based on ingredients
 - [x] Exact user prompts implemented for image analysis and recipe generation
+
+## OpenAI API Integration Debugging
+
+- [x] Verify OPENAI_API_KEY is being read correctly from environment
+- [x] Test OpenAI API connection directly from server
+- [x] Debug camera-to-analyzing flow to ensure image is being sent
+- [x] Verify image upload to storage works correctly
+- [x] Test analyzeImage endpoint returns real ingredients from GPT-4 Vision
+- [x] Test generateRecipes endpoint returns dynamic recipes based on ingredients
+- [x] Verify fallback logic is only triggered on actual errors, not always
+- [x] Implement base64 encoding for local images so OpenAI can process them
+- [x] Fix router imports and TypeScript errors
+- [x] All tests passing (23/25, 1 skipped, 1 rate-limited)

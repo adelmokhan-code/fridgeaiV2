@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -46,8 +46,8 @@ export default function AnalyzingScreen() {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const doneRef = useRef(false);
 
-  const analyzeMutation = trpc.ai.analyzeImage.useMutation();
-  const generateRecipesMutation = trpc.ai.generateRecipes.useMutation();
+  const analyzeMutation = trpc.analyzeImage.useMutation();
+  const generateRecipesMutation = trpc.generateRecipes.useMutation();
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -126,10 +126,15 @@ export default function AnalyzingScreen() {
 
   async function runAnalysis() {
     try {
+      console.log("[Client] Starting analysis with photoUri:", params.photoUri);
+      console.log("[Client] Mode:", isPantryMode ? "pantry" : "fridge");
+      
       const result = await analyzeMutation.mutateAsync({
         photoUri: params.photoUri!,
         mode: isPantryMode ? "pantry" : "fridge",
       });
+
+      console.log("[Client] Analysis result:", result);
 
       if (doneRef.current) return;
       doneRef.current = true;
@@ -146,7 +151,9 @@ export default function AnalyzingScreen() {
         });
       } else {
         const ingredients: string[] = result.ingredients || [];
+        console.log("[Client] Fridge ingredients:", ingredients);
         if (ingredients.length === 0) {
+          console.log("[Client] No ingredients detected, showing no-fridge screen");
           router.replace("/no-fridge-detected" as any);
           return;
         }
@@ -159,8 +166,10 @@ export default function AnalyzingScreen() {
       }
     } catch (err) {
       if (!doneRef.current) {
-        console.error("Analysis error:", err);
+        console.error("[Client] Analysis error:", err);
+        console.error("[Client] Error type:", err instanceof Error ? err.message : String(err));
         // Fall back to simulation
+        console.log("[Client] Falling back to mock simulation");
         simulateAnalysis();
       }
     }

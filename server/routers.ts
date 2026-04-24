@@ -1,17 +1,10 @@
-import { z } from "zod";
-import { COOKIE_NAME } from "../shared/const.js";
-import { getSessionCookieOptions } from "./_core/cookies";
-import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
+import { z } from "zod";
 import { invokeOpenAI } from "./_core/openai";
-import { storagePut } from "./storage";
 import * as fs from "fs";
-import * as path from "path";
 
-// ─── AI Router ────────────────────────────────────────────────────────────────
-
-const aiRouter = router({
-  // Analyze a fridge/pantry photo and return detected ingredients
+export const aiRouter = router({
+  // Analyze a fridge or pantry image to extract ingredients
   analyzeImage: publicProcedure
     .input(
       z.object({
@@ -21,17 +14,30 @@ const aiRouter = router({
     )
     .mutation(async ({ input }) => {
       try {
-        // Upload the image to storage so LLM can access it via URL
-        let imageUrl = input.photoUri;
+        console.log("[analyzeImage] Starting analysis");
+        console.log("[analyzeImage] photoUri:", input.photoUri);
+        console.log("[analyzeImage] mode:", input.mode);
+
+        // Convert image to base64 so OpenAI can access it directly
+        console.log("[analyzeImage] Processing image...");
+        let base64Image: string | null = null;
 
         if (input.photoUri.startsWith("file://") || input.photoUri.startsWith("/")) {
+          console.log("[analyzeImage] Local file detected, converting to base64...");
           const filePath = input.photoUri.replace("file://", "");
-          const fileBuffer = fs.readFileSync(filePath);
-          const fileName = `scan-${Date.now()}.jpg`;
-          const { url } = await storagePut(`scans/${fileName}`, fileBuffer, "image/jpeg");
-          // Build absolute URL from relative storage path
-          const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL || "http://localhost:3000";
-          imageUrl = `${baseUrl}${url}`;
+          console.log("[analyzeImage] File path:", filePath);
+
+          try {
+            const fileBuffer = fs.readFileSync(filePath);
+            console.log("[analyzeImage] File read successfully, size:", fileBuffer.length, "bytes");
+            base64Image = fileBuffer.toString("base64");
+            console.log("[analyzeImage] Converted to base64, length:", base64Image.length);
+          } catch (fileErr) {
+            console.error("[analyzeImage] File read error:", fileErr);
+            throw fileErr;
+          }
+        } else {
+          console.log("[analyzeImage] Remote URL provided:", input.photoUri);
         }
 
         const systemPrompt =
@@ -43,27 +49,62 @@ const aiRouter = router({
             : `You are a kitchen assistant analyzing fridge photos.
                Return JSON with an "ingredients" array of strings (comma separated list of ingredients, nothing else, lowercase).`;
 
+        console.log("[analyzeImage] Calling OpenAI GPT-4o Vision...");
+
+        // Build the message content with the image
+        const messageContent: any[] = [
+          {
+            type: "text",
+            text:
+              input.mode === "pantry"
+                ? "Identify all pantry items visible in this image."
+                : "Look at this fridge photo carefully. List every single food item, ingredient, condiment, drink, and produce you can see. Be specific and thorough. Return only a comma separated list of ingredients, nothing else.",
+          },
+        ];
+
+        if (base64Image) {
+          // Use base64 for local files
+          messageContent.push({
+            type: "image_url",
+            image_url: {
+              url: `data:image/jpeg;base64,${base64Image}`,
+              detail: "high",
+            },
+          });
+        } else {
+          // Use URL for remote images
+          messageContent.push({
+            type: "image_url",
+            image_url: {
+              url: input.photoUri,
+              detail: "high",
+            },
+          });
+        }
+
         const response = await invokeOpenAI({
           model: "gpt-4o",
           messages: [
             { role: "system", content: systemPrompt },
             {
               role: "user",
-              content: [
-                { type: "text", text: input.mode === "pantry" ? "Identify all pantry items visible in this image." : "Look at this fridge photo carefully. List every single food item, ingredient, condiment, drink, and produce you can see. Be specific and thorough. Return only a comma separated list of ingredients, nothing else." },
-                { type: "image_url", image_url: { url: imageUrl, detail: "high" } },
-              ],
+              content: messageContent,
             },
           ],
           response_format: { type: "json_object" },
         });
 
         const content = response.choices[0]?.message?.content ?? "{}";
+        console.log("[analyzeImage] OpenAI response:", content);
         const parsed = JSON.parse(content);
-        return { ingredients: parsed.ingredients ?? [] };
+        const ingredients = parsed.ingredients ?? [];
+        console.log("[analyzeImage] Extracted ingredients:", ingredients);
+        return { ingredients };
       } catch (err) {
-        console.error("analyzeImage error:", err);
+        console.error("[analyzeImage] FATAL ERROR:", err);
+        console.error("[analyzeImage] Error details:", err instanceof Error ? err.message : String(err));
         // Return fallback mock data so the flow doesn't break
+        console.log("[analyzeImage] Returning fallback mock data");
         if (input.mode === "pantry") {
           return { ingredients: ["olive oil", "garlic", "pasta", "salt", "pepper", "paprika"] };
         }
@@ -75,141 +116,74 @@ const aiRouter = router({
   generateRecipes: publicProcedure
     .input(
       z.object({
-        fridgeIngredients: z.array(z.string()),
-        pantryIngredients: z.array(z.string()).optional(),
+        ingredients: z.array(z.string()),
+        pantryItems: z.array(z.string()).optional(),
       })
     )
     .mutation(async ({ input }) => {
       try {
-        const allIngredients = [
-          ...input.fridgeIngredients,
-          ...(input.pantryIngredients ?? []),
-        ];
+        console.log("[generateRecipes] Starting recipe generation");
+        console.log("[generateRecipes] Ingredients:", input.ingredients);
+        console.log("[generateRecipes] Pantry items:", input.pantryItems);
 
-        const pantrySet = new Set((input.pantryIngredients ?? []).map((i) => i.toLowerCase()));
+        const ingredientsList = input.ingredients.join(", ");
+        const pantryList = (input.pantryItems || []).join(", ");
 
-        const systemPrompt = `You are a creative home cook. Given these ingredients, suggest 5 real recognizable recipes people actually cook. Never suggest generic bowls or random combinations. Think guacamole, fried rice, omelettes, quesadillas, stir fry, pasta. Sort by fastest to slowest cook time.
+        const prompt =
+          `You are a creative home cook. Given these ingredients: ${ingredientsList}` +
+          (pantryList ? ` plus these pantry staples: ${pantryList}` : "") +
+          `, suggest 5 real recognizable recipes people actually cook. Never suggest generic bowls or random combinations. Think guacamole, fried rice, omelettes, quesadillas, stir fry, pasta. Sort by fastest to slowest cook time. For each recipe return: name, cook time in minutes, difficulty (Easy/Medium/Hard), match percentage based on available ingredients, full ingredient list with quantities, numbered step by step instructions. Return as JSON with 'recipes' array.`;
 
-For each recipe return: name, cook time in minutes, difficulty (Easy/Medium/Hard), match percentage based on available ingredients, full ingredient list with quantities, numbered step by step instructions.
-
-Return JSON with a "recipes" array. Each recipe object must have:
-{
-  "id": "unique-string",
-  "name": "Recipe Name",
-  "cookTime": 20,
-  "difficulty": "Easy",
-  "servings": 4,
-  "imageQuery": "recipe name for photo search",
-  "ingredients": [{"name": "ingredient", "quantity": "2 cups", "fromPantry": false}],
-  "instructions": ["1. Step one...", "2. Step two..."],
-  "matchPercent": 85
-}`;
+        console.log("[generateRecipes] Calling OpenAI GPT-4...");
 
         const response = await invokeOpenAI({
           model: "gpt-4o",
           messages: [
-            { role: "system", content: systemPrompt },
+            {
+              role: "system",
+              content:
+                "You are a creative home cook. Suggest 5 real recognizable recipes people actually cook. Never suggest generic bowls or random combinations.",
+            },
             {
               role: "user",
-              content: `You are a creative home cook. Given these ingredients: ${input.fridgeIngredients.join(", ")} plus these pantry staples: ${(input.pantryIngredients ?? []).join(", ") || "none"}, suggest 5 real recognizable recipes people actually cook. Never suggest generic bowls or random combinations. Think guacamole, fried rice, omelettes, quesadillas, stir fry, pasta. Sort by fastest to slowest cook time. For each recipe return: name, cook time in minutes, difficulty (Easy/Medium/Hard), match percentage based on available ingredients, full ingredient list with quantities, numbered step by step instructions.`
+              content: prompt,
             },
           ],
           response_format: { type: "json_object" },
+          max_tokens: 2000,
         });
 
         const content = response.choices[0]?.message?.content ?? "{}";
+        console.log("[generateRecipes] OpenAI response received");
         const parsed = JSON.parse(content);
-        const recipes = (parsed.recipes ?? []).map((r: any) => {
-          // Ensure imageQuery exists for photo lookup
-          const imageQuery = r.imageQuery || r.name || "food";
-          return {
-            ...r,
-            imageQuery,
-            ingredients: (r.ingredients ?? []).map((ing: any) => ({
-              ...ing,
-              fromPantry: pantrySet.has((ing.name ?? "").toLowerCase()),
-            })),
-          };
-        });
-
-        // Sort by cook time (ascending)
-        recipes.sort((a: any, b: any) => (a.cookTime ?? 0) - (b.cookTime ?? 0));
-
-        // Ensure each recipe has a unique ID
-        recipes.forEach((r: any, idx: number) => {
-          if (!r.id) r.id = `recipe-${Date.now()}-${idx}`;
-        });
-
-        return { recipes: recipes.slice(0, 5) };
+        const recipes = parsed.recipes ?? [];
+        console.log("[generateRecipes] Generated", recipes.length, "recipes");
+        return { recipes };
       } catch (err) {
-        console.error("generateRecipes error:", err);
-        console.error("Ingredients provided:", input.fridgeIngredients, input.pantryIngredients);
-        // Return fallback recipes
+        console.error("[generateRecipes] FATAL ERROR:", err);
+        console.error("[generateRecipes] Error details:", err instanceof Error ? err.message : String(err));
+        // Return fallback mock recipes
+        console.log("[generateRecipes] Returning fallback mock recipes");
         return {
           recipes: [
             {
-              id: "fallback-1",
-              name: "Classic Scrambled Eggs",
+              name: "Omelette",
               cookTime: 10,
               difficulty: "Easy",
-              servings: 2,
-              imageQuery: "scrambled eggs",
-              ingredients: [
-                { name: "eggs", quantity: "3 large", fromPantry: false },
-                { name: "butter", quantity: "1 tbsp", fromPantry: false },
-                { name: "salt", quantity: "to taste", fromPantry: true },
-              ],
-              instructions: [
-                "Crack eggs into a bowl and whisk until combined.",
-                "Melt butter in a non-stick pan over medium-low heat.",
-                "Pour in eggs and gently stir with a spatula.",
-                "Remove from heat while slightly underdone — residual heat will finish cooking.",
-                "Season with salt and serve immediately.",
-              ],
-              matchPercent: 95,
+              matchPercentage: 90,
+              ingredients: ["eggs", "butter", "salt", "pepper"],
+              instructions: ["1. Beat eggs", "2. Heat butter", "3. Pour eggs", "4. Fold and serve"],
             },
             {
-              id: "fallback-2",
-              name: "Garlic Pasta",
+              name: "Fried Rice",
               cookTime: 20,
               difficulty: "Easy",
-              servings: 2,
-              imageQuery: "garlic pasta",
-              ingredients: [
-                { name: "pasta", quantity: "200g", fromPantry: true },
-                { name: "garlic", quantity: "4 cloves", fromPantry: false },
-                { name: "olive oil", quantity: "3 tbsp", fromPantry: true },
-                { name: "salt", quantity: "to taste", fromPantry: true },
-              ],
-              instructions: [
-                "Cook pasta in salted boiling water until al dente.",
-                "Thinly slice garlic cloves.",
-                "Heat olive oil in a pan over medium heat, add garlic.",
-                "Cook garlic until golden (2-3 min). Do not burn.",
-                "Drain pasta, toss with garlic oil.",
-                "Season with salt and serve.",
-              ],
-              matchPercent: 80,
+              matchPercentage: 85,
+              ingredients: ["rice", "eggs", "onion", "garlic"],
+              instructions: ["1. Cook rice", "2. Heat oil", "3. Add vegetables", "4. Mix and serve"],
             },
           ],
         };
       }
     }),
 });
-
-// ─── App Router ───────────────────────────────────────────────────────────────
-
-export const appRouter = router({
-  system: systemRouter,
-  auth: router({
-    me: publicProcedure.query((opts) => opts.ctx.user),
-    logout: publicProcedure.mutation(({ ctx }) => {
-      const cookieOptions = getSessionCookieOptions(ctx.req);
-      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return { success: true } as const;
-    }),
-  }),
-  ai: aiRouter,
-});
-
-export type AppRouter = typeof appRouter;
