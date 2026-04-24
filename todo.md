@@ -75,3 +75,12 @@
 - [x] Implement base64 encoding for local images so OpenAI can process them
 - [x] Fix router imports and TypeScript errors
 - [x] All tests passing (23/25, 1 skipped, 1 rate-limited)
+
+
+## Bug Fixes
+
+- [x] Fix "ingredients.map is not a function" error in IngredientReviewScreen
+  - Added parseIngredients() helper to safely convert strings/arrays to arrays
+  - Handles JSON arrays, comma-separated strings, and invalid data
+  - Added console.log for debugging data types
+  - Created 10 comprehensive tests covering all edge cases

@@ -57,9 +57,48 @@ export default function IngredientReviewScreen() {
   const params = useLocalSearchParams<{ ingredients?: string }>();
   const { state, dispatch } = useApp();
 
+  // Helper function to safely convert ingredients to array
+  const parseIngredients = (data: any): string[] => {
+    console.log("[IngredientReview] Parsing ingredients, type:", typeof data, "value:", data);
+    
+    // If it's already an array, return it
+    if (Array.isArray(data)) {
+      console.log("[IngredientReview] Data is already an array, length:", data.length);
+      return data;
+    }
+    
+    // If it's a string, try to parse as JSON first, then fallback to comma-separated
+    if (typeof data === "string") {
+      try {
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed)) {
+          console.log("[IngredientReview] Successfully parsed JSON array, length:", parsed.length);
+          return parsed;
+        }
+      } catch (e) {
+        // JSON parse failed, treat as comma-separated string
+        console.log("[IngredientReview] JSON parse failed, treating as comma-separated string");
+      }
+      
+      // Split comma-separated string into array
+      const items = data
+        .split(",")
+        .map((item: string) => item.trim().toLowerCase())
+        .filter((item: string) => item.length > 0);
+      console.log("[IngredientReview] Converted comma-separated string to array, length:", items.length);
+      return items;
+    }
+    
+    // Fallback: return empty array
+    console.log("[IngredientReview] Invalid data type, returning empty array");
+    return [];
+  };
+
   const initialIngredients: string[] = params.ingredients
-    ? JSON.parse(params.ingredients)
-    : state.currentIngredients;
+    ? parseIngredients(params.ingredients)
+    : state.currentIngredients && Array.isArray(state.currentIngredients)
+      ? state.currentIngredients
+      : [];
 
   const [ingredients, setIngredients] = useState<string[]>(initialIngredients);
   const [newIngredient, setNewIngredient] = useState("");
