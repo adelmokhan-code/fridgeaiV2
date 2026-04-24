@@ -12,7 +12,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useApp } from "@/lib/app-context";
-import * as FileSystem from "expo-file-system/legacy";
+import { saveCameraImage } from "@/lib/save-camera-image";
 
 const GREEN = "#639922";
 
@@ -46,12 +46,18 @@ export default function CameraScreen() {
       });
 
       if (!photo?.uri) throw new Error("No photo captured");
+      console.log("[Camera] Photo captured, temp URI:", photo.uri);
 
-      // Navigate to analyzing screen, passing the photo URI and mode
+      // Copy image to permanent storage to prevent ENOENT errors
+      console.log("[Camera] Saving image to permanent storage...");
+      const permanentUri = await saveCameraImage(photo.uri);
+      console.log("[Camera] Image saved, permanent URI:", permanentUri);
+
+      // Navigate to analyzing screen, passing the permanent photo URI and mode
       router.replace({
         pathname: "/analyzing" as any,
         params: {
-          photoUri: photo.uri,
+          photoUri: permanentUri,
           mode: isPantryMode ? "pantry" : "fridge",
         },
       });

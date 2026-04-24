@@ -28,12 +28,20 @@ export const aiRouter = router({
           console.log("[analyzeImage] File path:", filePath);
 
           try {
+            // Check if file exists before reading
+            console.log("[analyzeImage] Checking if file exists...");
+            if (!fs.existsSync(filePath)) {
+              throw new Error(`ENOENT: File does not exist at path: ${filePath}`);
+            }
+            console.log("[analyzeImage] ✓ File exists");
+
             const fileBuffer = fs.readFileSync(filePath);
-            console.log("[analyzeImage] File read successfully, size:", fileBuffer.length, "bytes");
+            console.log("[analyzeImage] ✓ File read successfully, size:", fileBuffer.length, "bytes");
             base64Image = fileBuffer.toString("base64");
-            console.log("[analyzeImage] Converted to base64, length:", base64Image.length);
+            console.log("[analyzeImage] ✓ Converted to base64, length:", base64Image.length);
           } catch (fileErr) {
-            console.error("[analyzeImage] File read error:", fileErr);
+            console.error("[analyzeImage] ❌ File read error:", fileErr);
+            console.error("[analyzeImage] Error type:", fileErr instanceof Error ? fileErr.message : String(fileErr));
             throw fileErr;
           }
         } else {
