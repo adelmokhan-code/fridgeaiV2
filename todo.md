@@ -1,0 +1,58 @@
+# FridgeAI TODO
+
+## Setup & Configuration
+- [x] Configure theme colors (dark, green accent #639922)
+- [x] Configure app.config.ts branding
+- [x] Install expo-camera and other required packages
+- [x] Set up global AppContext (user, scans, pantry, saved recipes)
+- [x] Set up AsyncStorage persistence layer
+
+## Navigation
+- [x] Configure tab bar with 5 elements (4 tabs + center camera button)
+- [x] Set up modal/stack screens for camera flow
+- [x] Set up auth flow routing
+
+## Screens
+- [x] First Launch / Auth Screen
+- [x] Home Screen (greeting, scan counter, last scan, recipe ideas)
+- [x] Pre-Scan Tips Screen (fridge)
+- [x] Pre-Scan Tips Screen (pantry)
+- [x] Camera Screen (full screen, viewfinder overlay, flash, capture)
+- [x] Analyzing Screen (animated sequential text, spinner)
+- [x] Ingredient Review Screen (editable tags, add/remove)
+- [x] No Fridge Detected Screen
+- [x] Recipe Results Screen (5 cards, sorted by cook time)
+- [x] Recipe Detail Screen (photo, ingredients, steps, save heart)
+- [x] Pantry Screen (persistent tags, scan + manual add)
+- [x] Recipes Tab (saved/favorited recipes)
+- [x] Profile Screen (stats, menu items)
+- [x] Paywall Screen (pricing cards, feature list)
+
+## Features
+- [x] Scan limit logic (3 free scans, countdown, paywall redirect)
+- [x] AI ingredient detection via server LLM (image analysis)
+- [x] AI recipe generation via server LLM (structured JSON)
+- [x] Pantry persistence (AsyncStorage, never resets)
+- [x] Saved recipes persistence (AsyncStorage)
+- [x] Scan history tracking
+- [x] Pantry + fridge ingredient combination for recipes
+- [x] Pantry label on recipe ingredients
+- [x] Recipe sorting by cook time
+- [x] Save/unsave recipe (heart button)
+- [x] Pro user state (no scan limit, no counter)
+
+## Branding
+- [x] Generate app logo
+- [x] Update app.config.ts with logo URL and app name
+- [x] Copy logo to all required asset locations
+
+## Polish
+- [x] Loading states with animated indicators
+- [x] 15-second timeout with retry button
+- [x] Error handling throughout
+- [x] Haptic feedback on key actions
+- [x] Smooth animations (fade, scale)
+- [x] Food/kitchen icons (no ice cube emoji)
+- [x] Real food photos on recipe cards
+- [x] TypeScript clean compile (zero errors)
+- [x] Fallback mock data when AI unavailable

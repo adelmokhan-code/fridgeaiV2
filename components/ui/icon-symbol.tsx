@@ -9,21 +9,50 @@ type IconMapping = Record<SymbolViewProps["name"], ComponentProps<typeof Materia
 type IconSymbolName = keyof typeof MAPPING;
 
 /**
- * Add your SF Symbols to Material Icons mappings here.
- * - see Material Icons in the [Icons Directory](https://icons.expo.fyi).
- * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
+ * SF Symbols to Material Icons mappings for FridgeAI.
  */
 const MAPPING = {
+  // Navigation
   "house.fill": "home",
+  "bookmark.fill": "bookmark",
+  "list.bullet": "list",
+  "person.fill": "person",
+  "camera.fill": "camera-alt",
+  // Actions
   "paperplane.fill": "send",
   "chevron.left.forwardslash.chevron.right": "code",
   "chevron.right": "chevron-right",
+  "chevron.left": "chevron-left",
+  "xmark": "close",
+  "plus": "add",
+  "heart.fill": "favorite",
+  "heart": "favorite-border",
+  "trash": "delete",
+  "pencil": "edit",
+  "magnifyingglass": "search",
+  // Kitchen / Food
+  "refrigerator": "kitchen",
+  "fork.knife": "restaurant",
+  "flame": "local-fire-department",
+  "clock": "schedule",
+  "star.fill": "star",
+  "star": "star-border",
+  // UI
+  "bolt.fill": "bolt",
+  "bolt": "bolt",
+  "checkmark.circle.fill": "check-circle",
+  "checkmark": "check",
+  "info.circle": "info",
+  "exclamationmark.triangle": "warning",
+  "arrow.clockwise": "refresh",
+  "arrow.right": "arrow-forward",
+  "crown.fill": "workspace-premium",
+  "cabinet": "kitchen",
+  "photo": "photo",
 } as IconMapping;
 
 /**
  * An icon component that uses native SF Symbols on iOS, and Material Icons on Android and web.
- * This ensures a consistent look across platforms, and optimal resource usage.
- * Icon `name`s are based on SF Symbols and require manual mapping to Material Icons.
  */
 export function IconSymbol({
   name,
