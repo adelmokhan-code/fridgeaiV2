@@ -93,36 +93,13 @@ export default function AnalyzingScreen() {
   // Run AI analysis
   useEffect(() => {
     if (!params.photoUri) {
-      // Demo mode — simulate with mock data
-      simulateAnalysis();
+      console.error("[Client] ERROR: No photoUri provided, cannot proceed without image");
+      Alert.alert("Error", "No image captured. Please try again.");
+      router.back();
       return;
     }
     runAnalysis();
   }, []);
-
-  async function simulateAnalysis() {
-    await new Promise((r) => setTimeout(r, 3000));
-    if (doneRef.current) return;
-    doneRef.current = true;
-
-    if (isPantryMode) {
-      const mockPantryItems = ["olive oil", "garlic", "pasta", "salt", "pepper", "paprika", "cumin"];
-      mockPantryItems.forEach((item) => dispatch({ type: "ADD_PANTRY_ITEM", payload: item }));
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace({
-        pathname: "/(tabs)/pantry" as any,
-        params: { confirmed: "true", count: mockPantryItems.length.toString() },
-      });
-    } else {
-      const mockIngredients = ["chicken breast", "eggs", "cheddar cheese", "milk", "butter", "onion", "garlic"];
-      dispatch({ type: "SET_CURRENT_INGREDIENTS", payload: mockIngredients });
-      dispatch({ type: "INCREMENT_SCAN" });
-      router.replace({
-        pathname: "/ingredient-review" as any,
-        params: { ingredients: JSON.stringify(mockIngredients) },
-      });
-    }
-  }
 
   async function runAnalysis() {
     try {
@@ -166,11 +143,13 @@ export default function AnalyzingScreen() {
       }
     } catch (err) {
       if (!doneRef.current) {
-        console.error("[Client] Analysis error:", err);
+        console.error("[Client] ❌ ANALYSIS FAILED:", err);
         console.error("[Client] Error type:", err instanceof Error ? err.message : String(err));
-        // Fall back to simulation
-        console.log("[Client] Falling back to mock simulation");
-        simulateAnalysis();
+        console.error("[Client] Stack:", err instanceof Error ? err.stack : "N/A");
+        doneRef.current = true;
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        Alert.alert("Analysis Failed", "Could not analyze image. Please try again.");
+        router.back();
       }
     }
   }

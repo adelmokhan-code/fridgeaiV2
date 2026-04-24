@@ -101,14 +101,11 @@ export const aiRouter = router({
         console.log("[analyzeImage] Extracted ingredients:", ingredients);
         return { ingredients };
       } catch (err) {
-        console.error("[analyzeImage] FATAL ERROR:", err);
-        console.error("[analyzeImage] Error details:", err instanceof Error ? err.message : String(err));
-        // Return fallback mock data so the flow doesn't break
-        console.log("[analyzeImage] Returning fallback mock data");
-        if (input.mode === "pantry") {
-          return { ingredients: ["olive oil", "garlic", "pasta", "salt", "pepper", "paprika"] };
-        }
-        return { ingredients: ["eggs", "milk", "cheddar cheese", "butter", "onion", "chicken breast"] };
+        console.error("[analyzeImage] ❌ FATAL ERROR:", err);
+        console.error("[analyzeImage] Error type:", err instanceof Error ? err.message : String(err));
+        console.error("[analyzeImage] Stack trace:", err instanceof Error ? err.stack : "N/A");
+        // NO FALLBACK - throw the error so client knows it failed
+        throw err;
       }
     }),
 
@@ -160,30 +157,11 @@ export const aiRouter = router({
         console.log("[generateRecipes] Generated", recipes.length, "recipes");
         return { recipes };
       } catch (err) {
-        console.error("[generateRecipes] FATAL ERROR:", err);
-        console.error("[generateRecipes] Error details:", err instanceof Error ? err.message : String(err));
-        // Return fallback mock recipes
-        console.log("[generateRecipes] Returning fallback mock recipes");
-        return {
-          recipes: [
-            {
-              name: "Omelette",
-              cookTime: 10,
-              difficulty: "Easy",
-              matchPercentage: 90,
-              ingredients: ["eggs", "butter", "salt", "pepper"],
-              instructions: ["1. Beat eggs", "2. Heat butter", "3. Pour eggs", "4. Fold and serve"],
-            },
-            {
-              name: "Fried Rice",
-              cookTime: 20,
-              difficulty: "Easy",
-              matchPercentage: 85,
-              ingredients: ["rice", "eggs", "onion", "garlic"],
-              instructions: ["1. Cook rice", "2. Heat oil", "3. Add vegetables", "4. Mix and serve"],
-            },
-          ],
-        };
+        console.error("[generateRecipes] ❌ FATAL ERROR:", err);
+        console.error("[generateRecipes] Error type:", err instanceof Error ? err.message : String(err));
+        console.error("[generateRecipes] Stack trace:", err instanceof Error ? err.stack : "N/A");
+        // NO FALLBACK - throw the error so client knows it failed
+        throw err;
       }
     }),
 });
